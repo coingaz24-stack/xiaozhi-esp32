@@ -99,7 +99,7 @@ private:
             .flags = {
                 .enable_internal_pullup = 1,
             },
-        };
+        };ь
         ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_cfg, &i2c_bus_));
     }
     
@@ -313,9 +313,13 @@ public:
             AUDIO_CODEC_ES8311_ADDR, 
             AUDIO_CODEC_ES7210_ADDR, 
             true);
+        static bool initialized = false;
+        if (!initialized) {
+            audio_codec.SetInputGain(27.0);
+            initialized = true;
+        }
         return &audio_codec;
     }
-
     virtual Display* GetDisplay() override {
         return display_;
     }
