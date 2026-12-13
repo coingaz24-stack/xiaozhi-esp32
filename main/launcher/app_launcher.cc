@@ -242,3 +242,135 @@ void AppLauncher::BuildRadioUI() {
     lv_label_set_text(lbl_prev, LV_SYMBOL_PREV);
     lv_obj_center(lbl_prev);
     lv_obj_add_event_cb(btn_prev, [](lv_event_t* e) {
+if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+AppLauncher::GetInstance().PrevStation();
+}
+}, LV_EVENT_CLICKED, nullptr);
+// Кнопка Play/Pause
+lv_obj_t* btn_play = lv_btn_create(ctrl_row);
+lv_obj_set_size(btn_play, 72, 52);
+lv_obj_set_style_radius(btn_play, 14, 0);
+lv_obj_set_style_bg_color(btn_play, lv_color_hex(0x10B981), 0);
+play_btn_label_ = lv_label_create(btn_play);
+lv_label_set_text(play_btn_label_, LV_SYMBOL_PAUSE);
+lv_obj_center(play_btn_label_);
+lv_obj_add_event_cb(btn_play, [](lv_event_t* e) {
+if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+AppLauncher::GetInstance().ToggleRadioPlayPause();
+}
+}, LV_EVENT_CLICKED, nullptr);
+// Кнопка След.
+lv_obj_t* btn_next = lv_btn_create(ctrl_row);
+lv_obj_set_size(btn_next, 56, 48);
+lv_obj_set_style_radius(btn_next, 12, 0);
+lv_obj_t* lbl_next = lv_label_create(btn_next);
+lv_label_set_text(lbl_next, LV_SYMBOL_NEXT);
+lv_obj_center(lbl_next);
+lv_obj_add_event_cb(btn_next, [](lv_event_t* e) {
+if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+AppLauncher::GetInstance().NextStation();
+}
+}, LV_EVENT_CLICKED, nullptr);
+// Подсказка свайпа снизу
+lv_obj_t* hint = lv_label_create(radio_overlay_);
+lv_label_set_text(hint, "^ Свайп вверх: Домой");
+lv_obj_set_style_text_color(hint, lv_color_hex(0x64748B), 0);
+lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -2);
+UpdateRadioUI();
+}
+void AppLauncher::UpdateRadioUI() {
+if (!station_name_label_ || stations_.empty()) return;
+lv_label_set_text(station_name_label_, stations_[current_station_idx_].name.c_str());
+lv_label_set_text(radio_status_label_, radio_playing_ ? "Эфир (Этап 1: тест)" : "Пауза");
+if (play_btn_label_) {
+lv_label_set_text(play_btn_label_, radio_playing_ ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+}
+}
+void AppLauncher::SwitchToHome() {
+if (current_mode_ == ActiveAppMode::kHomeScreen) return;
+ESP_LOGI(TAG, "Switching to Home Screen and releasing active app resources...");
+auto& app = Application::GetInstance();
+auto display = Board::GetInstance().GetDisplay();
+// 1. Останавливаем ресурсы ассистента (микрофон, wake-word, сетевой канал, декодер)
+app.SuspendAssistantForLauncher();
+// 2. Останавливаем ресурсы интернет-радио
+radio_playing_ = false;
+current_mode_ = ActiveAppMode::kHomeScreen;
+ApplyCurrentModeVolume();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) {
+lv_obj_add_flag(radio_overlay_, LV_OBJ_FLAG_HIDDEN);
+lv_obj_clear_flag(home_overlay_, LV_OBJ_FLAG_HIDDEN);
+lv_obj_move_foreground(home_overlay_);
+}
+}
+}
+void AppLauncher::LaunchAssistant() {
+ESP_LOGI(TAG, "Launching AI Assistant...");
+auto& app = Application::GetInstance();
+auto display = Board::GetInstance().GetDisplay();
+radio_playing_ = false;
+current_mode_ = ActiveAppMode::kAssistant;
+ApplyCurrentModeVolume();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) {
+lv_obj_add_flag(home_overlay_, LV_OBJ_FLAG_HIDDEN);
+lv_obj_add_flag(radio_overlay_, LV_OBJ_FLAG_HIDDEN);
+}
+}
+// Активируем ассистента и открываем диалог
+app.ResumeAssistantFromLauncher();
+}
+void AppLauncher::LaunchRadio() {
+ESP_LOGI(TAG, "Launching Internet Radio...");
+auto& app = Application::GetInstance();
+auto display = Board::GetInstance().GetDisplay();
+// Освобождаем ресурсы ассистента перед запуском радио
+app.SuspendAssistantForLauncher();
+current_mode_ = ActiveAppMode::kInternetRadio;
+radio_playing_ = true;
+ApplyCurrentModeVolume();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) {
+lv_obj_add_flag(home_overlay_, LV_OBJ_FLAG_HIDDEN);
+lv_obj_clear_flag(radio_overlay_, LV_OBJ_FLAG_HIDDEN);
+lv_obj_move_foreground(radio_overlay_);
+UpdateRadioUI();
+}
+}
+// Звуковое подтверждение запуска радио (Этап 1)
+app.PlaySound(Lang::Sounds::OGG_POPUP);
+}
+void AppLauncher::NextStation() {
+if (stations_.empty()) return;
+current_station_idx_ = (current_station_idx_ + 1) % stations_.size();
+radio_playing_ = true;
+auto display = Board::GetInstance().GetDisplay();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) UpdateRadioUI();
+}
+Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP);
+}
+void AppLauncher::PrevStation() {
+if (stations_.empty()) return;
+current_station_idx_ = (current_station_idx_ == 0) ? (stations_.size() - 1) : (current_station_idx_ - 1);
+radio_playing_ = true;
+auto display = Board::GetInstance().GetDisplay();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) UpdateRadioUI();
+}
+Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP);
+}
+void AppLauncher::ToggleRadioPlayPause() {
+radio_playing_ = !radio_playing_;
+auto display = Board::GetInstance().GetDisplay();
+if (display) {
+DisplayLockGuard lock(display);
+if (lock) UpdateRadioUI();
+}
+}
