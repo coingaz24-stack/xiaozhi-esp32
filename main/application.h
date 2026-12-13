@@ -37,7 +37,7 @@
 #define MAIN_EVENT_STATE_CHANGED        (1 << 12)
 #define MAIN_EVENT_PLAYBACK_DRAINED     (1 << 13)
 #define MAIN_EVENT_STARTUP_HINT_TIMEOUT (1 << 14)
-#define MAIN_EVENT_PROTOCOL_PENDING (1 << 15)
+#define MAIN_EVENT_PROTOCOL_PENDING (1 << 15)van
 
 enum AecMode {
     kAecOff,
@@ -127,6 +127,10 @@ public:
      * This includes closing audio channel, resetting protocol and ota objects
      */
     void ResetProtocol();
+
+// Launcher integration (monopolistic app switching & resource rele
+void SuspendAssistantForLauncher();
+void ResumeAssistantForLauncher()
 
 private:
     Application();
