@@ -130,7 +130,7 @@ public:
 
 // Launcher integration (monopolistic app switching & resource rele
 void SuspendAssistantForLauncher();
-void ResumeAssistantForLauncher()
+void ResumeAssistantForLauncher();
 
 private:
     Application();
